@@ -56,7 +56,14 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
       </div>
 
       <div className="w-full grid grid-cols-2 gap-2.5 pt-1">
-        <GameButton ref={cancelBtnRef} variant="secondary" size="sm" fullWidth onClick={onCancel}>
+        <GameButton
+          ref={cancelBtnRef}
+          data-dialog-cancel="true"
+          variant="secondary"
+          size="sm"
+          fullWidth
+          onClick={onCancel}
+        >
           {cancelLabel}
         </GameButton>
         <GameButton

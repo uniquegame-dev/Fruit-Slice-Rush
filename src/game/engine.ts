@@ -337,35 +337,43 @@ export class FruitSliceEngine {
   }
 
   private handlePageHide = (): void => {
-    this.haptics.stop();
-    this.audio.suspend();
-    if (this.phase === 'playing' && !this.pendingGameOver) {
-      this.pauseGame();
-    } else if (this.phase === 'countdown') {
-      this.countdown.cancel();
-      this.phase = 'paused';
-      this.input.setEnabled(false);
-      this.needsPausedRender = true;
-      this.syncBodyState();
-      this.emitHud();
-    }
+    this.handleAppBackground();
   };
 
   private handleVisibilityChange = (): void => {
-    if (!document.hidden) return;
-    this.haptics.stop();
-    this.audio.suspend();
-    if (this.phase === 'playing' && !this.pendingGameOver) {
-      this.pauseGame();
-    } else if (this.phase === 'countdown') {
-      this.countdown.cancel();
-      this.phase = 'paused';
-      this.input.setEnabled(false);
-      this.needsPausedRender = true;
-      this.syncBodyState();
-      this.emitHud();
+    if (document.hidden) {
+      this.handleAppBackground();
+    } else {
+      this.handleAppForeground();
     }
   };
+
+  /**
+   * Called on Android native pause/appStateChange(false) as well as pagehide/hidden.
+   * Stops active touches, haptics, and audio immediately and pauses active runs
+   * without allowing background timers or spawning to continue.
+   */
+  handleAppBackground(): void {
+    this.input.clearAll();
+    this.haptics.setSuspended(true);
+    this.audio.suspend();
+    if (this.phase === 'playing' || this.phase === 'countdown') {
+      this.pauseGame();
+    }
+  }
+
+  /**
+   * Called when returning from background. Resets frame delta tracking to avoid
+   * dt spikes and restores haptics, while keeping paused runs intentionally paused.
+   */
+  handleAppForeground(): void {
+    this.input.clearAll();
+    this.lastFrameMs = performance.now();
+    if (this.phase === 'playing' || this.phase === 'countdown') {
+      this.haptics.setSuspended(false);
+      this.audio.resume();
+    }
+  }
 
   private bindResizeObserver(): void {
     if (typeof ResizeObserver !== 'undefined') {
@@ -599,7 +607,8 @@ export class FruitSliceEngine {
   pauseGame(): void {
     if (this.phase === 'playing' && !this.pendingGameOver) {
       this.commitCombo();
-      this.haptics.stop();
+      this.input.clearAll();
+      this.haptics.setSuspended(true);
       this.audio.suspend();
       this.phase = 'paused';
       this.input.setEnabled(false);
@@ -608,7 +617,8 @@ export class FruitSliceEngine {
       this.emitHud();
     } else if (this.phase === 'countdown') {
       this.countdown.cancel();
-      this.haptics.stop();
+      this.input.clearAll();
+      this.haptics.setSuspended(true);
       this.audio.suspend();
       this.phase = 'paused';
       this.input.setEnabled(false);
@@ -620,6 +630,7 @@ export class FruitSliceEngine {
 
   resumeGame(): void {
     if (this.phase === 'paused') {
+      this.haptics.setSuspended(false);
       this.audio.resume();
       this.phase = 'playing';
       this.input.setEnabled(true);

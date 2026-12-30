@@ -1,9 +1,20 @@
+import {
+  isNativeAndroid,
+  selectHapticChannel,
+  triggerNativeHaptic,
+  type NativeHapticKind,
+} from './nativePlatform';
+
 /**
- * Safe, lightweight haptic vibration wrapper for mobile devices.
- * Gracefully no-ops on browsers/devices without Vibration API support.
+ * Safe, lightweight haptic feedback wrapper for Android (Capacitor Haptics)
+ * and mobile web browsers (Vibration API).
+ *
+ * Guarantees strictly ONE channel fires per event so devices never double-vibrate,
+ * and blocks new pulses immediately when disabled or stopped during pause/background.
  */
 export class HapticsFeedback {
   private enabled = true;
+  private suspended = false;
 
   setEnabled(enabled: boolean): void {
     this.enabled = enabled;
@@ -12,7 +23,18 @@ export class HapticsFeedback {
     }
   }
 
+  setSuspended(suspended: boolean): void {
+    this.suspended = suspended;
+    if (suspended) {
+      this.stop();
+    }
+  }
+
   stop(): void {
+    if (isNativeAndroid()) {
+      // Capacitor Haptics uses discrete OS-managed pulses; nothing persistent to cancel.
+      return;
+    }
     if (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') {
       return;
     }
@@ -23,47 +45,58 @@ export class HapticsFeedback {
     }
   }
 
-  private vibrate(pattern: number | number[]): void {
-    if (!this.enabled) return;
-    if (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') {
+  private emit(webPattern: number | number[], nativeKind: NativeHapticKind): void {
+    const hasWebVibrate =
+      typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
+    const channel = selectHapticChannel({
+      enabled: this.enabled && !this.suspended,
+      isNative: isNativeAndroid(),
+      hasWebVibrate,
+    });
+
+    if (channel === 'native') {
+      void triggerNativeHaptic(nativeKind);
       return;
     }
-    try {
-      navigator.vibrate(pattern);
-    } catch {
-      // Ignore blocked vibration calls (e.g., before user interaction).
+
+    if (channel === 'web') {
+      try {
+        navigator.vibrate(webPattern);
+      } catch {
+        // Ignore blocked vibration calls (e.g., before user interaction).
+      }
     }
   }
 
   slice(): void {
-    this.vibrate(10);
+    this.emit(10, 'light');
   }
 
   critical(): void {
-    this.vibrate([14, 18, 22]);
+    this.emit([14, 18, 22], 'medium');
   }
 
   combo(count: number): void {
-    this.vibrate(Math.min(32, 12 + count * 3));
+    this.emit(Math.min(32, 12 + count * 3), count >= 5 ? 'heavy' : 'medium');
   }
 
   rotten(): void {
-    this.vibrate([22, 20, 22]);
+    this.emit([22, 20, 22], 'warning');
   }
 
   miss(): void {
-    this.vibrate(28);
+    this.emit(28, 'warning');
   }
 
   explosion(): void {
-    this.vibrate([50, 24, 70]);
+    this.emit([50, 24, 70], 'error');
   }
 
   powerUp(): void {
-    this.vibrate([12, 16, 18]);
+    this.emit([12, 16, 18], 'medium');
   }
 
   shieldBlock(): void {
-    this.vibrate([26, 18, 16]);
+    this.emit([26, 18, 16], 'heavy');
   }
 }

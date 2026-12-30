@@ -53,6 +53,13 @@ import type { CosmeticCategory, CosmeticItem } from './game/cosmeticCatalog';
 import { canClaimDailyReward } from './game/dailyRewards';
 import { FruitSliceEngine, type DevFixtureKind } from './game/engine';
 import {
+  attachNativeLifecycle,
+  configureNativeChrome,
+  exitNativeApp,
+  hideNativeSplash,
+  resolveNativeBackAction,
+} from './game/nativePlatform';
+import {
   canLaunchMode,
   closeSettings,
   completeTutorial,
@@ -440,6 +447,8 @@ export default function App() {
     const params = new URLSearchParams(window.location.search);
     const autostart = params.get('autostart') === '1';
 
+    void configureNativeChrome();
+
     warmupGameAssets((progress) => {
       if (!cancelled) {
         setLoadProgress(progress);
@@ -452,6 +461,7 @@ export default function App() {
       } else {
         setNav((prev) => ({ ...prev, screen: 'menu' }));
       }
+      void hideNativeSplash();
     });
 
     // Strictly development-only helper (completely stripped from production builds).
@@ -605,6 +615,61 @@ export default function App() {
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
+
+  useEffect(() => {
+    const detach = attachNativeLifecycle({
+      onBackground: () => {
+        engineRef.current?.handleAppBackground();
+      },
+      onForeground: () => {
+        engineRef.current?.handleAppForeground();
+      },
+      onBackButton: () => {
+        const dialog = document.querySelector('[aria-labelledby="confirm-dialog-title"]');
+        const action = resolveNativeBackAction(navRef.current, {
+          hasConfirmDialog: Boolean(dialog),
+        });
+
+        switch (action.type) {
+          case 'dismiss-confirm': {
+            const cancelBtn = dialog?.querySelector(
+              '[data-dialog-cancel="true"]'
+            ) as HTMLButtonElement | null;
+            cancelBtn?.click();
+            break;
+          }
+          case 'navigate':
+            setNav((prev) => ({ ...prev, screen: action.screen }));
+            if (action.screen === 'menu') {
+              engineRef.current?.returnToTitle();
+              setStats(loadStats());
+              setProgression(loadProgression());
+            }
+            break;
+          case 'pause':
+            engineRef.current?.pauseGame();
+            break;
+          case 'resume':
+            engineRef.current?.resumeGame();
+            break;
+          case 'cancel-countdown-to-menu':
+            engineRef.current?.cancelCountdown();
+            setNav((prev) => ({ ...prev, screen: 'menu' }));
+            break;
+          case 'complete-tutorial':
+            handleFinishTutorial();
+            break;
+          case 'exit-app':
+            void exitNativeApp();
+            break;
+          case 'none':
+          default:
+            break;
+        }
+      },
+    });
+    return detach;
+  }, [handleFinishTutorial]);
 
   useEffect(() => {
     const handleStorageSync = (e: StorageEvent) => {
