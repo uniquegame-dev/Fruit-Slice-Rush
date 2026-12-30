@@ -1,0 +1,6 @@
+{
+  "name": "Fruit Slice Rush",
+  "description": "A crisp, responsive portrait-mode 2D fruit-slicing arcade game built with HTML5 Canvas, Pointer Events, and smooth physics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
