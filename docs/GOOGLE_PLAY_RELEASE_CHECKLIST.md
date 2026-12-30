@@ -67,7 +67,7 @@ Slice fast, score big, and master the dark walnut board in **Fruit Slice Rush** 
 | --- | --- | --- |
 | Does the app collect or share any user data? | **No** | Zero network code, zero analytics, zero ads, zero SDKs; `INTERNET` permission omitted. |
 | Is data stored locally on the device? | **Yes (local only)** | Scores, settings, coins, cosmetics, achievements, and daily missions stored in WebView `localStorage`. |
-| Can users export/delete their data? | **Yes** | Settings provides JSON backup Export/Import and Reset Statistics / Reset All Progression. |
+| Can users delete their local data? | **Yes** | Settings provides Reset Statistics and Reset All Progress with confirmation dialogs. |
 | Requires login / account? | **No** | Fully playable offline immediately. |
 | Third-party ads or in-app purchases? | **No** | No ad SDKs, no Play Billing, no real-money transactions. |
 

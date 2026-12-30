@@ -29,13 +29,12 @@
 | 8 | Pause / Background / Resume | Home button, app switcher, lock screen, incoming call | Audio & haptics suspend immediately, spawning stops, returns **paused** with zero dt jump | **Pending** |
 | 9 | Hardware & Gesture Back | Back on ConfirmDialog, Play, Pause, Settings-from-Pause, Shop, Results, Menu | Dismisses dialog → pauses active run → returns to Pause from in-game Settings → returns to Menu → exits from Menu | **Pending** |
 | 10 | Process Termination & Save Persistence | Earn coins/best score, swipe app out of Recents, relaunch | `localStorage` data intact; interrupted active run grants zero partial/duplicate rewards | **Pending** |
-| 11 | JSON Save Export / Import | Export backup in Settings, reset, re-import | Clean validation, full restoration of stats, coins, cosmetics, and settings | **Pending** |
-| 12 | Update Persistence | Install `versionCode 1`, play, install `versionCode 2` signed with same key | All coins, stats, achievements, and cosmetics survive update untouched | **Pending** |
-| 13 | 15-Minute Sustained Gameplay | Play Classic + Arcade (Frenzy/Freeze/Double Score) + Time Attack continuously | No progressive slowdown, thermal throttling crash, audio crackle, or unbounded heap growth | **Pending** |
-| 14 | Low / Medium / High / Auto Quality | Switch graphics presets in Settings on low-end device | Auto/Low reduces particle load cleanly; all modes remain crisp and readable | **Pending** |
-| 15 | Accessibility & Reduced Motion | Enable Reduced Motion + OS Remove Animations | Animations calm down cleanly; touch targets ≥ 44dp remain easy to tap | **Pending** |
-| 16 | Audio Interruption | Play with Bluetooth earbuds; disconnect mid-run; switch music app | Graceful audio recovery without crashing or unmuting when Sound is OFF | **Pending** |
-| 17 | Release APK Verification | Install signed release APK with `webContentsDebuggingEnabled: false` | Identical behavior to debug APK; zero debug overlays or network traffic | **Pending** |
+| 11 | Update Persistence | Install `versionCode 1`, play, install `versionCode 2` signed with same key | All coins, stats, achievements, and cosmetics survive update untouched | **Pending** |
+| 12 | 15-Minute Sustained Gameplay | Play Classic + Arcade (Frenzy/Freeze/Double Score) + Time Attack continuously | No progressive slowdown, thermal throttling crash, audio crackle, or unbounded heap growth | **Pending** |
+| 13 | Low / Medium / High / Auto Quality | Switch graphics presets in Settings on low-end device | Auto/Low reduces particle load cleanly; all modes remain crisp and readable | **Pending** |
+| 14 | Accessibility & Reduced Motion | Enable Reduced Motion + OS Remove Animations | Animations calm down cleanly; touch targets ≥ 44dp remain easy to tap | **Pending** |
+| 15 | Audio Interruption | Play with Bluetooth earbuds; disconnect mid-run; switch music app | Graceful audio recovery without crashing or unmuting when Sound is OFF | **Pending** |
+| 16 | Release APK Verification | Install signed release APK with `webContentsDebuggingEnabled: false` | Identical behavior to debug APK; zero debug overlays or network traffic | **Pending** |
 
 ---
 

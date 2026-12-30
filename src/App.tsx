@@ -77,13 +77,11 @@ import {
   claimMissionAndSave,
   equipCosmeticAndSave,
   extractInventory,
-  importSaveBundle,
   loadProgression,
   purchaseCosmeticAndSave,
   resetAllProgressionAndStats,
   resetStatisticsOnly,
   saveProgression,
-  serializeSaveBundle,
   settleRunAndSave,
   type PlayerProgression,
 } from './game/saveManager';
@@ -381,20 +379,6 @@ export default function App() {
       setProgression(res.data.progression);
       setLastSettlement(null);
       setToastQueue([]);
-      engineRef.current?.refreshBestScore();
-      return { ok: true };
-    }
-    return { ok: false, error: res.error };
-  }, []);
-
-  const handleImportSave = useCallback((jsonText: string) => {
-    const res = importSaveBundle(jsonText);
-    if (res.ok && res.data) {
-      setSettings(res.data.settings);
-      setStats(res.data.stats);
-      setTutorialDone(res.data.tutorialCompleted);
-      setProgression(res.data.progression);
-      setLastSettlement(null);
       engineRef.current?.refreshBestScore();
       return { ok: true };
     }
@@ -877,8 +861,6 @@ export default function App() {
               settings={settings}
               openedFromPause={nav.settingsReturnTo === 'paused'}
               onChange={handleUpdateSettings}
-              onExportSave={() => serializeSaveBundle()}
-              onImportSave={handleImportSave}
               onResetStats={handleResetStats}
               onResetProgression={handleResetProgression}
               onBack={() => setNav((prev) => closeSettings(prev))}

@@ -13,7 +13,7 @@
  *    daily missions, daily rewards, settled session IDs)
  *
  * All mutating writes surface `{ ok: boolean; error?: string }` so UI never
- * falsely reports a successful purchase, reward claim, or import on failure.
+ * falsely reports a successful purchase or reward claim on failure.
  */
 
 import {
@@ -61,18 +61,11 @@ import {
   type SettledRunResult,
 } from './rewardCalculator';
 import {
-  createDefaultSettings,
   createDefaultStats,
-  loadSettings,
   loadStats,
-  loadTutorialCompleted,
   resetAllStats,
-  saveSettings,
-  saveStats,
-  saveTutorialCompleted,
   STORAGE_KEYS,
   type CompletedRunSummary,
-  type GameSettings,
   type PersistentStats,
   type StorageLike,
 } from './storage';
@@ -99,16 +92,6 @@ export interface SaveResult<T = void> {
   ok: boolean;
   data?: T;
   error?: string;
-}
-
-export interface ExportedSaveBundle {
-  app: 'fruit-slice-rush';
-  schemaVersion: number;
-  exportedAt: string;
-  settings: GameSettings;
-  stats: PersistentStats;
-  tutorialCompleted: boolean;
-  progression: PlayerProgression;
 }
 
 function getBrowserStorage(): StorageLike | null {
@@ -581,140 +564,3 @@ export function resetAllProgressionAndStats(
   return { ok: true, data: { stats: freshStats, progression: freshProg } };
 }
 
-export function exportSaveBundle(
-  storage: StorageLike | null = getBrowserStorage()
-): ExportedSaveBundle {
-  return {
-    app: 'fruit-slice-rush',
-    schemaVersion: SAVE_SCHEMA_VERSION,
-    exportedAt: new Date().toISOString(),
-    settings: loadSettings(storage),
-    stats: loadStats(storage),
-    tutorialCompleted: loadTutorialCompleted(storage),
-    progression: loadProgression(storage),
-  };
-}
-
-export function serializeSaveBundle(
-  storage: StorageLike | null = getBrowserStorage()
-): string {
-  return JSON.stringify(exportSaveBundle(storage), null, 2);
-}
-
-export interface SaveImportValidation {
-  ok: boolean;
-  bundle?: ExportedSaveBundle;
-  error?: string;
-}
-
-export function validateImportedSaveJson(jsonText: string): SaveImportValidation {
-  if (typeof jsonText !== 'string' || !jsonText.trim()) {
-    return { ok: false, error: 'Backup file is empty.' };
-  }
-
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(jsonText);
-  } catch {
-    return { ok: false, error: 'File is not valid JSON.' };
-  }
-
-  if (!parsed || typeof parsed !== 'object') {
-    return { ok: false, error: 'Invalid backup format.' };
-  }
-
-  const record = parsed as Partial<ExportedSaveBundle>;
-  if (record.app !== 'fruit-slice-rush') {
-    return { ok: false, error: 'This file is not a Fruit Slice Rush backup.' };
-  }
-  if (
-    typeof record.schemaVersion !== 'number' ||
-    !Number.isFinite(record.schemaVersion) ||
-    record.schemaVersion < 1 ||
-    record.schemaVersion > SAVE_SCHEMA_VERSION
-  ) {
-    return { ok: false, error: 'Unsupported backup schema version.' };
-  }
-
-  const normalizedProg = normalizeProgression(record.progression);
-  const rawSettings = record.settings;
-  const defaultsSettings = createDefaultSettings();
-  const normalizedSettings: GameSettings =
-    rawSettings && typeof rawSettings === 'object'
-      ? {
-          version: SAVE_SCHEMA_VERSION,
-          soundEnabled:
-            typeof rawSettings.soundEnabled === 'boolean'
-              ? rawSettings.soundEnabled
-              : defaultsSettings.soundEnabled,
-          vibrationEnabled:
-            typeof rawSettings.vibrationEnabled === 'boolean'
-              ? rawSettings.vibrationEnabled
-              : defaultsSettings.vibrationEnabled,
-          reducedMotion:
-            typeof rawSettings.reducedMotion === 'boolean'
-              ? rawSettings.reducedMotion
-              : defaultsSettings.reducedMotion,
-          vfxQuality:
-            rawSettings.vfxQuality === 'low' ||
-            rawSettings.vfxQuality === 'medium' ||
-            rawSettings.vfxQuality === 'high' ||
-            rawSettings.vfxQuality === 'auto'
-              ? rawSettings.vfxQuality
-              : defaultsSettings.vfxQuality,
-        }
-      : defaultsSettings;
-
-  // Validate stats safely through temporary in-memory shim.
-  const rawStats = record.stats;
-  let normalizedStats = createDefaultStats(0);
-  if (rawStats && typeof rawStats === 'object') {
-    const tempMap = new Map<string, string>();
-    tempMap.set(STORAGE_KEYS.stats, JSON.stringify(rawStats));
-    const memStorage: StorageLike = {
-      getItem: (k) => tempMap.get(k) ?? null,
-      setItem: (k, v) => {
-        tempMap.set(k, v);
-      },
-    };
-    normalizedStats = loadStats(memStorage);
-  }
-
-  return {
-    ok: true,
-    bundle: {
-      app: 'fruit-slice-rush',
-      schemaVersion: SAVE_SCHEMA_VERSION,
-      exportedAt:
-        typeof record.exportedAt === 'string' ? record.exportedAt : new Date().toISOString(),
-      settings: normalizedSettings,
-      stats: normalizedStats,
-      tutorialCompleted: Boolean(record.tutorialCompleted),
-      progression: normalizedProg,
-    },
-  };
-}
-
-export function importSaveBundle(
-  jsonText: string,
-  storage: StorageLike | null = getBrowserStorage()
-): SaveResult<ExportedSaveBundle> {
-  const validated = validateImportedSaveJson(jsonText);
-  if (!validated.ok || !validated.bundle) {
-    return { ok: false, error: validated.error };
-  }
-  if (!storage) {
-    return { ok: false, error: 'Local storage is unavailable on this device.' };
-  }
-
-  const b = validated.bundle;
-  const progWrite = writeJsonStrict(storage, PROGRESSION_STORAGE_KEY, b.progression);
-  if (!progWrite.ok) {
-    return { ok: false, error: progWrite.error };
-  }
-
-  saveStats(b.stats, storage);
-  saveSettings(b.settings, storage);
-  saveTutorialCompleted(b.tutorialCompleted, storage);
-  return { ok: true, data: b };
-}

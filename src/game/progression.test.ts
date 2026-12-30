@@ -38,21 +38,23 @@ import {
   claimDailyRewardAndSave,
   claimMissionAndSave,
   equipCosmeticAndSave,
-  importSaveBundle,
   loadProgression,
   PROGRESSION_STORAGE_KEY,
   purchaseCosmeticAndSave,
   resetAllProgressionAndStats,
   resetStatisticsOnly,
   saveProgression,
-  serializeSaveBundle,
   settleRunAndSave,
-  validateImportedSaveJson,
 } from './saveManager';
 import { applyFruitSliceScore, createInitialScoreState, finalizeCombo } from './scoring';
 import {
+  createDefaultSettings,
   createDefaultStats,
+  loadSettings,
   loadStats,
+  loadTutorialCompleted,
+  saveSettings,
+  saveTutorialCompleted,
   STORAGE_KEYS,
   type StorageLike,
 } from './storage';
@@ -407,7 +409,7 @@ describe('Phase 06 — Achievements, Daily Missions & Daily Rewards', () => {
   });
 });
 
-describe('Phase 06 — Save Migration, Backup Import/Export, Resets & Rule Parity', () => {
+describe('Phase 06 — Save Migration, Automatic Persistence, Resets & Rule Parity', () => {
   it('migrates legacy best-score and historical stats safely & recovers corrupted JSON', () => {
     const store = createMemoryStorage();
     store.map.set(STORAGE_KEYS.bestScore, '250');
@@ -433,36 +435,40 @@ describe('Phase 06 — Save Migration, Backup Import/Export, Resets & Rule Parit
     assert.ok(prog.achievements.completedIds.includes('fruit-hunter'));
   });
 
-  it('exports/imports JSON backups with strict validation and separates resets', () => {
-    const source = createMemoryStorage();
-    const p = loadProgression(source, '2026-12-30');
-    saveProgression({ ...p, coins: 777, level: 5, xp: 40 }, source, '2026-12-30');
-    purchaseCosmeticAndSave('blade-inferno', source, '2026-12-30');
+  it('persists progression, settings, and tutorial automatically and separates resets', () => {
+    const store = createMemoryStorage();
+    const p = loadProgression(store, '2026-12-30');
+    saveProgression({ ...p, coins: 777, level: 5, xp: 40 }, store, '2026-12-30');
+    purchaseCosmeticAndSave('blade-inferno', store, '2026-12-30');
+    equipCosmeticAndSave('blade-inferno', store, '2026-12-30');
+    saveSettings({ ...createDefaultSettings(), soundEnabled: false, vfxQuality: 'low' }, store);
+    saveTutorialCompleted(true, store);
 
-    const json = serializeSaveBundle(source);
-    assert.equal(validateImportedSaveJson('not json').ok, false);
-    assert.equal(validateImportedSaveJson(JSON.stringify({ app: 'other', schemaVersion: 3 })).ok, false);
+    // Reload from same underlying storage confirms automatic persistence.
+    assert.equal(loadProgression(store, '2026-12-30').coins, 277);
+    assert.equal(loadProgression(store, '2026-12-30').level, 5);
+    assert.equal(loadProgression(store, '2026-12-30').xp, 40);
+    assert.ok(loadProgression(store, '2026-12-30').ownedItemIds.includes('blade-inferno'));
+    assert.equal(loadProgression(store, '2026-12-30').equippedBladeId, 'blade-inferno');
+    assert.equal(loadSettings(store).soundEnabled, false);
+    assert.equal(loadSettings(store).vfxQuality, 'low');
+    assert.equal(loadTutorialCompleted(store), true);
 
-    const target = createMemoryStorage();
-    const imported = importSaveBundle(json, target);
-    assert.equal(imported.ok, true);
-    assert.equal(loadProgression(target).coins, 277);
-    assert.equal(loadProgression(target).level, 5);
-    assert.ok(loadProgression(target).ownedItemIds.includes('blade-inferno'));
-
-    // Resetting statistics preserves coins, level, and cosmetics!
-    resetStatisticsOnly(target);
-    assert.equal(loadStats(target).totalRuns, 0);
-    assert.equal(loadProgression(target).coins, 277);
-    assert.ok(loadProgression(target).ownedItemIds.includes('blade-inferno'));
+    // Resetting statistics preserves coins, level, cosmetics, settings, and tutorial.
+    resetStatisticsOnly(store);
+    assert.equal(loadStats(store).totalRuns, 0);
+    assert.equal(loadProgression(store).coins, 277);
+    assert.ok(loadProgression(store).ownedItemIds.includes('blade-inferno'));
+    assert.equal(loadSettings(store).soundEnabled, false);
+    assert.equal(loadTutorialCompleted(store), true);
 
     // Full progression reset removes coins, level, achievements & unlocked items.
-    const full = resetAllProgressionAndStats(target, '2026-12-30');
+    const full = resetAllProgressionAndStats(store, '2026-12-30');
     assert.equal(full.ok, true);
-    assert.equal(loadProgression(target).coins, 0);
-    assert.equal(loadProgression(target).level, 1);
-    assert.equal(loadProgression(target).ownedItemIds.includes('blade-inferno'), false);
-    assert.equal(loadProgression(target).ownedItemIds.includes(DEFAULT_BLADE_ID), true);
+    assert.equal(loadProgression(store).coins, 0);
+    assert.equal(loadProgression(store).level, 1);
+    assert.equal(loadProgression(store).ownedItemIds.includes('blade-inferno'), false);
+    assert.equal(loadProgression(store).ownedItemIds.includes(DEFAULT_BLADE_ID), true);
   });
 
   it('preserves identical collision detection regardless of equipped cosmetics', () => {

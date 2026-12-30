@@ -10,18 +10,16 @@ import { calculateXpRewards } from './progression';
 import { computeSessionSettlement } from './rewardCalculator';
 import {
   createDefaultProgression,
-  importSaveBundle,
   loadProgression,
   normalizeProgression,
-  serializeSaveBundle,
   settleRunAndSave,
-  validateImportedSaveJson,
 } from './saveManager';
 import {
   createDefaultSettings,
   createDefaultStats,
   getVfxQualityProfile,
   loadSettings,
+  saveSettings,
   STORAGE_KEYS,
   type StorageLike,
 } from './storage';
@@ -223,17 +221,8 @@ test('power-ups preserve timer fairness: Freeze slows world without pausing time
 test('save manager supports auto VFX roundtrip, rejects bad IDs, clamps negatives, and blocks duplicate settlements', () => {
   const storage = createMemoryStorage();
   const settings = { ...createDefaultSettings(), vfxQuality: 'auto' as const };
-  storage.setItem(STORAGE_KEYS.settings, JSON.stringify(settings));
+  saveSettings(settings, storage);
   assert.equal(loadSettings(storage).vfxQuality, 'auto');
-
-  const json = serializeSaveBundle(storage);
-  const check = validateImportedSaveJson(json);
-  assert.equal(check.ok, true);
-  assert.equal(check.bundle?.settings.vfxQuality, 'auto');
-
-  const imported = importSaveBundle(json, createMemoryStorage());
-  assert.equal(imported.ok, true);
-  assert.equal(imported.data?.settings.vfxQuality, 'auto');
 
   // Corrupt/tampered progression normalization.
   const sanitized = normalizeProgression({

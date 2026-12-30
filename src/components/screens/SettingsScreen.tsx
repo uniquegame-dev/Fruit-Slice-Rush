@@ -1,6 +1,5 @@
-import React, { useRef, useState } from 'react';
-import { Download, RotateCcw, Trash2, Upload } from 'lucide-react';
-import { validateImportedSaveJson } from '../../game/saveManager';
+import React, { useState } from 'react';
+import { RotateCcw, Trash2 } from 'lucide-react';
 import {
   isVibrationSupported,
   type GameSettings,
@@ -19,8 +18,6 @@ interface SettingsScreenProps {
   settings: GameSettings;
   openedFromPause: boolean;
   onChange: (next: GameSettings) => void;
-  onExportSave: () => string;
-  onImportSave: (jsonText: string) => { ok: boolean; error?: string };
   onResetStats: () => void;
   onResetProgression: () => { ok: boolean; error?: string };
   onBack: () => void;
@@ -37,17 +34,13 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   settings,
   openedFromPause,
   onChange,
-  onExportSave,
-  onImportSave,
   onResetStats,
   onResetProgression,
   onBack,
 }) => {
   const [confirmResetStats, setConfirmResetStats] = useState(false);
   const [confirmResetProg, setConfirmResetProg] = useState(false);
-  const [pendingImportJson, setPendingImportJson] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const vibrationAvailable = isVibrationSupported();
 
   const update = <K extends keyof GameSettings>(key: K, value: GameSettings[K]) => {
@@ -55,41 +48,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       ...settings,
       [key]: value,
     });
-  };
-
-  const handleExport = () => {
-    try {
-      const json = onExportSave();
-      const blob = new Blob([json], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `fruit-slice-rush-backup-${new Date().toISOString().slice(0, 10)}.json`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-      setStatusMsg({ kind: 'ok', text: 'Backup exported successfully.' });
-    } catch {
-      setStatusMsg({ kind: 'error', text: 'Unable to export backup on this browser.' });
-    }
-  };
-
-  const handleFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    try {
-      const text = await file.text();
-      const check = validateImportedSaveJson(text);
-      if (!check.ok) {
-        setStatusMsg({ kind: 'error', text: check.error ?? 'Invalid backup file.' });
-        return;
-      }
-      setPendingImportJson(text);
-    } catch {
-      setStatusMsg({ kind: 'error', text: 'Could not read selected file.' });
-    }
   };
 
   return (
@@ -178,15 +136,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             </p>
           </GamePanel>
 
-          {/* Save Backup Management */}
-          <GamePanel className="flex flex-col gap-3">
-            <div className="text-left">
-              <h2 className="text-[15px] font-bold text-[#fff0d6]">Offline Save Data</h2>
-              <p className="text-xs text-[#fff0d6]/65 mt-0.5">
-                Back up or restore your local coins, cosmetics, achievements, and stats. No account needed.
-              </p>
-            </div>
-
+          {/* Separate Resets: Statistics vs Full Progression */}
+          <GamePanel className="flex flex-col gap-3 divide-y divide-[#fff0d6]/12">
             {statusMsg && (
               <div
                 role="status"
@@ -200,33 +151,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-2">
-              <GameButton variant="secondary" size="sm" fullWidth onClick={handleExport}>
-                <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>Export JSON</span>
-              </GameButton>
-              <GameButton
-                variant="secondary"
-                size="sm"
-                fullWidth
-                onClick={() => fileInputRef.current?.click()}
-              >
-                <Upload className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>Import JSON</span>
-              </GameButton>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="application/json,.json"
-                onChange={handleFileSelected}
-                className="hidden"
-              />
-            </div>
-          </GamePanel>
-
-          {/* Separate Resets: Statistics vs Full Progression */}
-          <GamePanel className="flex flex-col gap-3 divide-y divide-[#fff0d6]/12">
-            <div className="flex items-center justify-between gap-3">
+            <div className={`${statusMsg ? 'pt-3 ' : ''}flex items-center justify-between gap-3`}>
               <div className="text-left min-w-0">
                 <div className="text-[14px] font-bold text-[#fff0d6]">Reset Statistics</div>
                 <div className="text-xs text-[#fff0d6]/65 mt-0.5">
@@ -298,26 +223,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             }
           }}
           onCancel={() => setConfirmResetProg(false)}
-        />
-      )}
-
-      {pendingImportJson && (
-        <ConfirmDialog
-          title="Replace Progress?"
-          message="Importing this JSON backup will overwrite your current local coins, cosmetics, achievements, settings, and statistics."
-          confirmLabel="Import"
-          cancelLabel="Cancel"
-          onConfirm={() => {
-            const text = pendingImportJson;
-            setPendingImportJson(null);
-            const res = onImportSave(text);
-            if (res.ok) {
-              setStatusMsg({ kind: 'ok', text: 'Backup imported and verified.' });
-            } else {
-              setStatusMsg({ kind: 'error', text: res.error ?? 'Import failed.' });
-            }
-          }}
-          onCancel={() => setPendingImportJson(null)}
         />
       )}
     </ScreenTransition>
